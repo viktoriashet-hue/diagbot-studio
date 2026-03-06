@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DiagBot Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #04080f;
+    --surface: #080f1c;
+    --surface2: #0c1628;
+    --border: #0f1e35;
+    --border2: #1a2d4a;
+    --text: #e8f0fe;
+    --muted: #4a6080;
+    --accent: #5b8af5;
+    --accent2: #9b6bfa;
+    --green: #2dd4a0;
+    --yellow: #f5b731;
+    --pink: #f06292;
+    --red: #f07070;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Cabinet Grotesk', sans-serif; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  @keyframes up { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes glow { 0%,100%{box-shadow:0 0 20px #5b8af520} 50%{box-shadow:0 0 50px #5b8af540} }
+  ::-webkit-scrollbar { width: 3px; height: 3px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  input, textarea, select { font-family: 'Cabinet Grotesk', sans-serif; }
+  input:focus, textarea:focus { outline: none; }
+  button { cursor: pointer; font-family: 'Cabinet Grotesk', sans-serif; }
+
+  /* Layout */
+  .app { display: grid; grid-template-columns: 200px 1fr; grid-template-rows: 56px 1fr; height: 100vh; }
+  .header { grid-column: 1/-1; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 14px 10px; overflow-y: auto; }
+  .main { overflow-y: auto; padding: 24px; }
+
+  /* Header */
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, var(--accent2), var(--accent)); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .logo-text { font-weight: 900; font-size: 15px; letter-spacing: -.02em; }
+  .logo-sub { color: var(--muted); font-size: 10px; margin-top: 1px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .status-dot.active { background: var(--accent); animation: pulse 1s infinite; }
+  .status-dot.done { background: var(--green); }
+  .status-row { display: flex; align-items: center; gap: 8px; }
+  .status-label { color: var(--muted); font-size: 12px; }
+
+  /* Sidebar nav */
+  .nav-btn { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 8px; border: none; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; width: 100%; text-align: left; transition: all .2s; margin-bottom: 2px; }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn.active { background: var(--surface2); color: var(--text); }
+  .nav-icon { font-size: 14px; }
+  .nav-divider { height: 1px; background: var(--border); margin: 10px 0; }
+
+  /* API Key panel */
+  .api-panel { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .api-label { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px; }
+  .api-input { width: 100%; background: var(--bg); border: 1px solid var(--border2); border-radius: 7px; padding: 8px 10px; color: var(--text); font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+  .api-hint { color: var(--muted); font-size: 10px; margin-top: 5px; line-height: 1.4; }
+  .api-hint a { color: var(--accent); text-decoration: none; }
+
+  /* Form */
+  .section-title { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 10px; }
+  .form-group { margin-bottom: 18px; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { padding: 8px 14px; border-radius: 9px; border: 1.5px solid var(--border2); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; transition: all .2s; display: flex; align-items: center; gap: 6px; }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.sel { border-color: var(--accent); background: #5b8af515; color: var(--accent); }
+  .chip.sel-2 { border-color: var(--accent2); background: #9b6bfa15; color: var(--accent2); }
+  .chip.sel-g { border-color: var(--green); background: #2dd4a015; color: var(--green); }
+
+  textarea.field { width: 100%; background: var(--surface); border: 1px solid var(--border2); border-radius: 9px; padding: 11px 13px; color: var(--text); font-size: 13px; line-height: 1.6; resize: vertical; transition: border-color .2s; }
+  textarea.field:focus { border-color: var(--accent); }
+  .field-label { color: var(--muted); font-size: 11px; font-weight: 600; margin-bottom: 5px; }
+
+  .format-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .format-card { padding: 16px; border-radius: 12px; border: 1.5px solid var(--border2); background: var(--surface); text-align: left; transition: all .2s; }
+  .format-card:hover { border-color: var(--border2); }
+  .format-card.sel-w { border-color: var(--accent2); background: #9b6bfa10; }
+  .format-card.sel-t { border-color: var(--accent); background: #5b8af510; }
+  .format-emoji { font-size: 22px; margin-bottom: 6px; }
+  .format-name { font-weight: 800; font-size: 14px; margin-bottom: 3px; }
+  .format-price { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+  .format-item { color: var(--muted); font-size: 11px; margin-bottom: 3px; display: flex; gap: 5px; }
+
+  /* Run button */
+  .run-btn { width: 100%; padding: 15px; border-radius: 11px; border: none; font-size: 16px; font-weight: 900; color: #fff; transition: all .3s; display: flex; align-items: center; justify-content: center; gap: 10px; letter-spacing: -.01em; }
+  .run-btn.ready { background: linear-gradient(135deg, var(--accent2), var(--accent)); animation: glow 2.5s infinite; }
+  .run-btn.disabled { background: var(--surface2); color: var(--muted); }
+  .run-btn.running { background: var(--surface2); color: var(--muted); }
+  .spinner { width: 16px; height: 16px; border: 2px solid #ffffff30; border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+
+  /* Output */
+  .coord-box { background: #0a1228; border: 1px solid #9b6bfa30; border-radius: 10px; padding: 14px 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c4b5fd; line-height: 1.7; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
+  .agent-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .agent-name { font-weight: 800; font-size: 13px; }
+  .agent-status { font-size: 11px; color: var(--muted); }
+  .agent-status.active { animation: pulse 1s infinite; }
+  .agent-status.done { color: var(--green); }
+  .agent-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #94a3b8; line-height: 1.7; white-space: pre-wrap; max-height: 280px; overflow-y: auto; }
+  .summary-box { background: #050f1a; border: 1px solid #2dd4a035; border-radius: 12px; padding: 16px 18px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a7f3d0; line-height: 1.8; white-space: pre-wrap; max-height: 360px; overflow-y: auto; }
+  .agent-block { margin-bottom: 14px; animation: up .35s ease; }
+  .copy-btn { padding: 6px 12px; border-radius: 7px; border: 1px solid var(--border2); background: var(--surface2); color: var(--muted); font-size: 11px; font-weight: 700; transition: all .2s; margin-left: auto; }
+  .copy-btn:hover { border-color: var(--green); color: var(--green); }
+  .copy-btn.copied { border-color: var(--green); color: var(--green); }
+
+  /* Export panel */
+  .export-panel { margin-top: 20px; padding: 16px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; animation: up .4s ease; }
+  .export-title { font-weight: 800; font-size: 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 7px; }
+  .export-btn { padding: 10px 16px; border-radius: 9px; border: 1px solid var(--border2); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 700; transition: all .2s; display: flex; align-items: center; gap: 7px; }
+  .export-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .export-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Architecture */
+  .arch-flow { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+  .arch-step { display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: var(--surface); border-radius: 10px; border: 1px solid var(--border); animation: up .2s ease; }
+  .arch-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .arch-from { color: var(--muted); font-size: 12px; flex: 1; }
+  .arch-arrow { color: var(--muted); }
+  .arch-to { text-align: right; }
+  .arch-to-main { font-size: 13px; font-weight: 700; }
+  .arch-to-sub { font-size: 11px; color: var(--muted); }
+
+  /* Tag */
+  .tag { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+
+  /* Deploybox */
+  .deploy-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .deploy-step { display: flex; gap: 12px; margin-bottom: 16px; align-items: flex-start; }
+  .deploy-num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+  .deploy-content { flex: 1; }
+  .deploy-label { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .deploy-desc { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .deploy-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+  .code-block { background: var(--bg); border: 1px solid var(--border2); border-radius: 8px; padding: 10px 13px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--green); margin-top: 7px; position: relative; }
+  .code-copy { position: absolute; top: 7px; right: 7px; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--border2); background: var(--surface2); color: var(--muted); font-size: 10px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div>
+        <div class="logo-text">DiagBot Studio</div>
+        <div class="logo-sub">Генератор тест-диагностик · 5 агентов</div>
+      </div>
+    </div>
+    <div class="status-row">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-label" id="statusLabel">ожидание</span>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <button class="nav-btn active" onclick="showTab('create')" id="tab-create">
+      <span class="nav-icon">✦</span> Новый проект
+    </button>
+    <button class="nav-btn" onclick="showTab('deploy')" id="tab-deploy">
+      <span class="nav-icon">🚀</span> Задеплоить
+    </button>
+    <button class="nav-btn" onclick="showTab('arch')" id="tab-arch">
+      <span class="nav-icon">🗺</span> Архитектура
+    </button>
+    <div class="nav-divider"></div>
+
+    <div class="api-panel">
+      <div class="api-label">API ключ</div>
+      <input type="password" class="api-input" id="apiKey" placeholder="sk-ant-..." oninput="checkReady()">
+      <div class="api-hint">
+        Получить: <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a><br>
+        Хранится только в браузере
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main" id="mainArea">
+
+    <!-- CREATE TAB -->
+    <div id="pane-create" style="max-width:700px;animation:up .3s ease">
+
+      <!-- Niche -->
+      <div class="form-group">
+        <div class="section-title">Ниша эксперта</div>
+        <div class="chip-row" id="nicheRow">
+          <button class="chip" onclick="pick('niche','psychologist',this)">🧠 Психолог</button>
+          <button class="chip" onclick="pick('niche','astrologist',this)">✨ Астролог</button>
+          <button class="chip" onclick="pick('niche','tarologist',this)">🔮 Таролог</button>
+          <button class="chip" onclick="pick('niche','coach',this)">🚀 Коуч</button>
+          <button class="chip" onclick="pick('niche','nutritionist',this)">🥗 Нутрициолог</button>
+          <button class="chip" onclick="pick('niche','doctor',this)">🩺 Врач</button>
+        </div>
+      </div>
+
+      <!-- Product -->
+      <div class="form-group">
+        <div class="section-title">Что продаёт эксперт</div>
+        <div class="chip-row">
+          <button class="chip" onclick="pick('product','consult',this)">💬 Консультация</button>
+          <button class="chip" onclick="pick('product','course',this)">🎓 Онлайн-курс</button>
+          <button class="chip" onclick="pick('product','program',this)">🗺 Программа</button>
+          <button class="chip" onclick="pick('product','any',this)">🤔 Ещё не решено</button>
+        </div>
+      </div>
+
+      <!-- Audience -->
+      <div class="form-group">
+        <div class="section-title">Аудитория и специализация — основа теста</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>
+            <div class="field-label">Специализация эксперта *</div>
+            <textarea class="field" id="f-expertise" rows="2" placeholder="напр: работа с тревогой и паническими атаками" oninput="checkReady()"></textarea>
+          </div>
+          <div>
+            <div class="field-label">Боли аудитории * (что болит?)</div>
+            <textarea class="field" id="f-pains" rows="2" placeholder="напр: не могу остановить тревогу, боюсь всего нового..." oninput="checkReady()"></textarea>
+          </div>
+          <div>
+            <div class="field-label">Желания (чего хотят?)</div>
+            <textarea class="field" id="f-desires" rows="2" placeholder="напр: хочу спокойствия, нормально спать, не зависеть от мнений..."></textarea>
+          </div>
+          <div>
+            <div class="field-label">Контекст (кто они?)</div>
+            <textarea class="field" id="f-context" rows="2" placeholder="напр: женщины 28-45, в браке, есть дети, работают..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Format -->
+      <div class="form-group">
+        <div class="section-title">Формат доставки клиенту</div>
+        <div class="format-grid">
+          <button class="format-card" onclick="pick('format','website',this)" id="fmt-website">
+            <div class="format-emoji">🌐</div>
+            <div class="format-name">Сайт с тестом</div>
+            <div class="format-price" style="color:#9b6bfa">70 000 – 100 000 ₽</div>
+            <div class="format-item"><span style="color:#9b6bfa">›</span> Tilda/Webflow страница</div>
+            <div class="format-item"><span style="color:#9b6bfa">›</span> 4-6 страниц результатов</div>
+            <div class="format-item"><span style="color:#9b6bfa">›</span> Форма захвата + CRM</div>
+            <div class="format-item"><span style="color:#9b6bfa">›</span> Аналитика прохождений</div>
+          </button>
+          <button class="format-card" onclick="pick('format','telegram',this)" id="fmt-telegram">
+            <div class="format-emoji">🤖</div>
+            <div class="format-name">Телеграм-бот</div>
+            <div class="format-price" style="color:#5b8af5">40 000 – 70 000 ₽</div>
+            <div class="format-item"><span style="color:#5b8af5">›</span> Бот (Salebot/BotHelp)</div>
+            <div class="format-item"><span style="color:#5b8af5">›</span> Ветвление по ответам</div>
+            <div class="format-item"><span style="color:#5b8af5">›</span> Авто-оффер по типу</div>
+            <div class="format-item"><span style="color:#5b8af5">›</span> Сбор базы подписчиков</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Run -->
+      <button class="run-btn disabled" id="runBtn" onclick="startGeneration()">
+        Заполни все поля выше
+      </button>
+
+      <!-- Output area -->
+      <div id="outputArea" style="margin-top:24px"></div>
+    </div>
+
+    <!-- DEPLOY TAB -->
+    <div id="pane-deploy" style="display:none;max-width:680px;animation:up .3s ease">
+      <div style="font-weight:900;font-size:22px;margin-bottom:6px;letter-spacing:-.02em">Задеплоить без кода</div>
+      <div style="color:var(--muted);font-size:14px;margin-bottom:24px">Два способа — выбирай любой. Результат: свой URL, открывается на любом устройстве.</div>
+
+      <div class="deploy-box">
+        <div style="font-weight:800;font-size:15px;margin-bottom:16px;color:var(--accent2)">⚡ Способ 1 — Tiiny.host (2 минуты)</div>
+        <div class="deploy-step">
+          <div class="deploy-num">1</div>
+          <div class="deploy-content">
+            <div class="deploy-label">Скачай HTML-файл</div>
+            <div class="deploy-desc">Нажми кнопку ниже — файл <b>diagbot-studio.html</b> скачается на компьютер</div>
+            <button onclick="downloadSelf()" style="margin-top:8px;padding:9px 16px;border-radius:8px;border:1px solid var(--accent2);background:#9b6bfa15;color:var(--accent2);font-size:13px;font-weight:700">⬇ Скачать diagbot-studio.html</button>
+          </div>
+        </div>
+        <div class="deploy-step">
+          <div class="deploy-num">2</div>
+          <div class="deploy-content">
+            <div class="deploy-label">Открой tiiny.host</div>
+            <div class="deploy-desc">Перейди на <a href="https://tiiny.host" target="_blank" class="deploy-link">tiiny.host</a> → перетащи файл в окно → получи ссылку вида <b>твоёимя.tiiny.site</b></div>
+          </div>
+        </div>
+        <div class="deploy-step" style="margin-bottom:0">
+          <div class="deploy-num">3</div>
+          <div class="deploy-content">
+            <div class="deploy-label">Готово ✓</div>
+            <div class="deploy-desc">Сохрани ссылку. Открывается на телефоне и компьютере. Бесплатно до 5MB.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="deploy-box">
+        <div style="font-weight:800;font-size:15px;margin-bottom:16px;color:var(--accent)">🚀 Способ 2 — Vercel (10 минут, своё имя)</div>
+        <div class="deploy-step">
+          <div class="deploy-num">1</div>
+          <div class="deploy-content">
+            <div class="deploy-label">Скачай файл и открой терминал</div>
+            <div class="deploy-desc">Mac: Cmd+Space → Terminal. Windows: Win+R → cmd</div>
+          </div>
+        </div>
+        <div class="deploy-step">
+          <div class="deploy-num">2</div>
+          <div class="deploy-content">
+            <div class="deploy-label">Установи Node.js</div>
+            <div class="deploy-desc">Скачай с <a href="https://nodejs.org" target="_blank" class="deploy-link">nodejs.org</a> → установи как обычную программу</div>
+          </div>
+        </div>
+        <div class="deploy-step">
+          <div class="deploy-num">3</div>
+          <div class="deploy-content">
+            <div class="deploy-label">Создай проект и задеплой</div>
+            <div class="deploy-desc">Вставь в терминал по одной строке:</div>
+            <div class="code-block" id="code1">mkdir diagbot && cd diagbot
+cp ~/Downloads/diagbot-studio.html index.html
+npx vercel --prod
+<button class="code-copy" onclick="copyCode('code1')">копировать</button></div>
+          </div>
+        </div>
+        <div class="deploy-step" style="margin-bottom:0">
+          <div class="deploy-num">4</div>
+          <div class="deploy-content">
+            <div class="deploy-label">Vercel спросит email → подтверди → получи ссылку</div>
+            <div class="deploy-desc">Формат: <b>diagbot-xxx.vercel.app</b>. Бесплатно навсегда. Можно потом привязать свой домен.</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:14px 18px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--muted);font-size:12px;line-height:1.6">
+        💡 <b style="color:var(--text)">Важно:</b> API ключ вводится каждый раз при открытии — он не хранится на сервере, только в твоём браузере. Это безопасно.
+      </div>
+    </div>
+
+    <!-- ARCH TAB -->
+    <div id="pane-arch" style="display:none;max-width:680px;animation:up .3s ease">
+      <div style="font-weight:900;font-size:22px;margin-bottom:6px;letter-spacing:-.02em">Архитектура бизнеса</div>
+      <div style="color:var(--muted);font-size:14px;margin-bottom:20px">Как устроена система масштабирования без найма</div>
+
+      <div style="font-weight:700;font-size:13px;margin-bottom:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em">Поток одного проекта</div>
+      <div class="arch-flow">
+        <div class="arch-step">
+          <div class="arch-dot" style="background:#9b6bfa"></div>
+          <span class="arch-from">Клиент пишет в Телеграм / Инстаграм / сайт</span>
+          <span class="arch-arrow">→</span>
+          <div class="arch-to"><div class="arch-to-main" style="color:#9b6bfa">Входящий лид</div><div class="arch-to-sub">ты отвечаешь, квалифицируешь</div></div>
+        </div>
+        <div class="arch-step">
+          <div class="arch-dot" style="background:#5b8af5"></div>
+          <span class="arch-from">Отправляешь клиенту анкету (или брифуешь сама)</span>
+          <span class="arch-arrow">→</span>
+          <div class="arch-to"><div class="arch-to-main" style="color:#5b8af5">Данные собраны</div><div class="arch-to-sub">ниша, боли, продукт, формат</div></div>
+        </div>
+        <div class="arch-step">
+          <div class="arch-dot" style="background:#f5b731"></div>
+          <span class="arch-from">Запускаешь DiagBot Studio → 5 агентов</span>
+          <span class="arch-arrow">→</span>
+          <div class="arch-to"><div class="arch-to-main" style="color:#f5b731">Пакет документов</div><div class="arch-to-sub">стратегия + тексты + ТЗ</div></div>
+        </div>
+        <div class="arch-step">
+          <div class="arch-dot" style="background:#2dd4a0"></div>
+          <span class="arch-from">Передаёшь фрилансеру на Kwork/Telegram</span>
+          <span class="arch-arrow">→</span>
+          <div class="arch-to"><div class="arch-to-main" style="color:#2dd4a0">Сайт или бот готов</div><div class="arch-to-sub">себест: 10–20k, срок: 3–5 дней</div></div>
+        </div>
+        <div class="arch-step">
+          <div class="arch-dot" style="background:#f07070"></div>
+          <span class="arch-from">Сдаёшь клиенту, получаешь оплату</span>
+          <span class="arch-arrow">→</span>
+          <div class="arch-to"><div class="arch-to-main" style="color:#f07070">Маржа 25–80k ₽</div><div class="arch-to-sub">на одном проекте</div></div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+        <div style="padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:12px">
+          <div style="font-weight:800;font-size:13px;margin-bottom:10px">💰 Экономика</div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div style="padding:8px 10px;background:var(--surface2);border-radius:8px">
+              <div style="color:#9b6bfa;font-weight:700;font-size:12px">Сайт с тестом</div>
+              <div style="color:var(--muted);font-size:11px">Цена: 70–100k · Себест: 15–20k</div>
+              <div style="color:var(--green);font-weight:700;font-size:12px">Маржа: 50–85k ₽</div>
+            </div>
+            <div style="padding:8px 10px;background:var(--surface2);border-radius:8px">
+              <div style="color:#5b8af5;font-weight:700;font-size:12px">Телеграм-бот</div>
+              <div style="color:var(--muted);font-size:11px">Цена: 40–70k · Себест: 10–15k</div>
+              <div style="color:var(--green);font-weight:700;font-size:12px">Маржа: 25–60k ₽</div>
+            </div>
+          </div>
+        </div>
+        <div style="padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:12px">
+          <div style="font-weight:800;font-size:13px;margin-bottom:10px">⚡ Что делает ИИ вместо тебя</div>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            <div style="color:var(--muted);font-size:12px;display:flex;gap:6px"><span style="color:var(--green)">✓</span>Анализ ниши и ЦА</div>
+            <div style="color:var(--muted);font-size:12px;display:flex;gap:6px"><span style="color:var(--green)">✓</span>Стратегия теста через боли</div>
+            <div style="color:var(--muted);font-size:12px;display:flex;gap:6px"><span style="color:var(--green)">✓</span>Все 8 вопросов + ответы</div>
+            <div style="color:var(--muted);font-size:12px;display:flex;gap:6px"><span style="color:var(--green)">✓</span>4 персонализированных результата</div>
+            <div style="color:var(--muted);font-size:12px;display:flex;gap:6px"><span style="color:var(--green)">✓</span>Офферы и CTA под каждый тип</div>
+            <div style="color:var(--muted);font-size:12px;display:flex;gap:6px"><span style="color:var(--green)">✓</span>ТЗ для фрилансера</div>
+            <div style="color:var(--muted);font-size:12px;display:flex;gap:6px"><span style="color:var(--green)">✓</span>Проверка качества</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:14px 18px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--muted);font-size:12px;line-height:1.6">
+        🎯 <b style="color:var(--text)">Твоя роль:</b> продажи + коммуникация с клиентом + контроль качества. Всё остальное — агенты + фрилансер. Можно вести 3–5 проектов одновременно без найма сотрудников.
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const state = { niche:'', product:'', format:'' };
+
+// ─── TABS ────────────────────────────────────────────────────────────────────
+function showTab(id) {
+  ['create','deploy','arch'].forEach(t => {
+    document.getElementById('pane-'+t).style.display = t===id ? 'block' : 'none';
+    document.getElementById('tab-'+t).classList.toggle('active', t===id);
+  });
+}
+
+// ─── CHIPS ───────────────────────────────────────────────────────────────────
+function pick(group, val, el) {
+  state[group] = val;
+  const cls = group==='format' ? (val==='website'?'sel-w':'sel-t') : 'sel';
+  const container = el.closest('.chip-row,.format-grid');
+  container.querySelectorAll('button').forEach(b => b.className = b.className.replace(/\bsel\b|\bsel-w\b|\bsel-t\b/g,'').trim());
+  if (group === 'format') {
+    el.classList.add(val==='website'?'sel-w':'sel-t');
+  } else {
+    el.classList.add('sel');
+  }
+  checkReady();
+}
+
+function checkReady() {
+  const key = document.getElementById('apiKey').value.trim();
+  const exp = document.getElementById('f-expertise').value.trim();
+  const pai = document.getElementById('f-pains').value.trim();
+  const ok = key && state.niche && state.product && state.format && exp && pai;
+  const btn = document.getElementById('runBtn');
+  btn.className = 'run-btn ' + (ok ? 'ready' : 'disabled');
+  btn.textContent = ok ? '⚡ Запустить 5 агентов' : 'Заполни все поля выше';
+}
+
+// ─── API ─────────────────────────────────────────────────────────────────────
+async function streamClaude(system, user, onChunk) {
+  const key = document.getElementById('apiKey').value.trim();
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1100,stream:true,system,messages:[{role:'user',content:user}]})
+  });
+  if (!res.ok) throw new Error('API ' + res.status + ' — проверь API ключ');
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let full = '';
+  while(true){
+    const{done,value}=await reader.read(); if(done)break;
+    for(const line of dec.decode(value).split('\n')){
+      if(!line.startsWith('data: '))continue;
+      try{const d=JSON.parse(line.slice(6));if(d.delta?.text){full+=d.delta.text;onChunk(full);}}catch{}
+    }
+  }
+  return full;
+}
+
+// ─── AGENTS ──────────────────────────────────────────────────────────────────
+const NICHES = {psychologist:'Психолог',astrologist:'Астролог',tarologist:'Таролог',coach:'Коуч',nutritionist:'Нутрициолог',doctor:'Врач/Специалист'};
+const PRODUCTS = {consult:'Консультация',course:'Онлайн-курс',program:'Программа',any:'Ещё не определено'};
+const FORMATS = {website:'Сайт с тестом',telegram:'Телеграм-бот'};
+
+const AGENTS = [
+  { id:'strategist', name:'Стратег', icon:'🎯', color:'#9b6bfa',
+    sys:`Ты — стратег по тест-диагностикам для экспертов. Строишь тест через боли и жизненный контекст, НЕ прямые вопросы "в лоб". Отвечай по-русски, конкретно.`,
+    prompt:(b,p)=>`Эксперт: ${b.niche} | Специализация: "${b.expertise}" | Продукт: ${b.product} | Формат: ${b.format}
+Боли ЦА: ${b.pains} | Желания: ${b.desires||'не указано'} | Контекст: ${b.context||'не указано'}
+
+Разработай стратегию теста:
+1. Угол захода — через какую боль/жизненную ситуацию (не "проверь свою тревогу", а через реальный контекст)
+2. 4 архетипа/типа клиента с яркими названиями
+3. Логику ветвления — как ответы ведут к каждому типу
+4. Почему тест будет вирусным и его захочется пройти`},
+  { id:'architect', name:'Архитектор', icon:'🏗', color:'#5b8af5',
+    sys:`Ты — архитектор тестов. Создаёшь готовую структуру для реализации. Конкретно, без воды.`,
+    prompt:(b,p)=>`Ниша: ${b.niche}, специализация "${b.expertise}", продукт: ${b.product}.
+Стратегия: ${(p.strategist||'').slice(0,600)}
+
+Создай готовую структуру:
+— Название теста (цепляющее, интригующее, не банальное)
+— 8 вопросов: каждый вопрос + варианты А, Б, В (каждый вариант → определённый тип)
+— Таблица соответствия: сочетания ответов → тип результата`},
+  { id:'copywriter', name:'Копирайтер', icon:'✍', color:'#f5b731',
+    sys:`Ты — копирайтер экспертных продуктов. Пишешь живо, эмпатично, без шаблонов и канцелярита.`,
+    prompt:(b,p)=>`Ниша: ${b.niche}, продукт: ${b.product}, формат: ${b.format}.
+Структура теста: ${(p.architect||'').slice(0,500)}
+
+Напиши:
+1. Вступительный экран (заголовок + 2-3 предложения — цепляет боль, обещает ценность, вызывает любопытство)
+2. Описание каждого из 4 типов результата (4-5 предложений: что это значит, как проявляется в жизни, что с этим делать)
+3. Мягкий переход от результата к офферу (не "купи", а "следующий шаг")`},
+  { id:'seller', name:'Продавец', icon:'💰', color:'#2dd4a0',
+    sys:`Ты — эксперт по мягким продажам через ценность. Офферы ощущаются как помощь, а не давление.`,
+    prompt:(b,p)=>`Эксперт: ${b.niche}, продукт: ${b.product}, формат: ${b.format}.
+Типы результатов: ${(p.architect||'').slice(0,350)}
+
+Для каждого из 4 типов:
+— Персонализированный оффер (почему именно этому типу нужен продукт, какую конкретную проблему решает)
+— Текст CTA-кнопки (не "записаться", а что-то живое)
+— Авто-сообщение в личку после прохождения (2-3 предложения)
+
+В конце: рекомендуемая цена продукта и короткая аргументация`},
+  { id:'reviewer', name:'Ревьюер', icon:'✅', color:'#f07070',
+    sys:`Ты — строгий ревьюер. Проверяешь логику, конверсионность, риски. Говоришь прямо, без лести.`,
+    prompt:(b,p)=>`Ниша: ${b.niche}, продукт: ${b.product}, формат: ${b.format}.
+Стратегия: ${(p.strategist||'').slice(0,200)} | Структура: ${(p.architect||'').slice(0,200)}
+Тексты: ${(p.copywriter||'').slice(0,200)} | Продажи: ${(p.seller||'').slice(0,200)}
+
+Проверь:
+1. Логика теста (нет ли противоречий, не "в лоб"?)
+2. Конверсионность (найдёт ли человек себя в результатах?)
+3. Соответствие формату ${b.format}
+4. ТОП-3 риска которые снизят результат
+5. Финальный вердикт: готово к запуску? Что ещё нужно сделать?`},
+];
+
+// ─── GENERATION ──────────────────────────────────────────────────────────────
+let isRunning = false;
+let allResults = {};
+
+async function startGeneration() {
+  if (isRunning) return;
+  const btn = document.getElementById('runBtn');
+  if (btn.classList.contains('disabled')) return;
+
+  isRunning = true;
+  allResults = {};
+  setStatus('active', 'генерация...');
+
+  const brief = {
+    niche: NICHES[state.niche],
+    product: PRODUCTS[state.product],
+    format: FORMATS[state.format],
+    expertise: document.getElementById('f-expertise').value.trim(),
+    pains: document.getElementById('f-pains').value.trim(),
+    desires: document.getElementById('f-desires').value.trim(),
+    context: document.getElementById('f-context').value.trim(),
+  };
+
+  const out = document.getElementById('outputArea');
+  out.innerHTML = '';
+
+  btn.className = 'run-btn running';
+  btn.innerHTML = '<div class="spinner"></div> Агенты работают...';
+
+  try {
+    // Coordinator
+    const coordDiv = makeSection('🤖 Координатор — постановка задачи', 'coord');
+    out.appendChild(coordDiv);
+    const coordBox = coordDiv.querySelector('.coord-box');
+
+    await streamClaude(
+      'Ты — координатор команды ИИ-агентов. Ставишь задачу команде коротко и точно. По-русски.',
+      `Бриф: ${brief.niche}, специализация "${brief.expertise}", продаёт ${brief.product}, формат ${brief.format}. Боли ЦА: ${brief.pains}. Сформулируй задачу команде (3-4 предложения).`,
+      t => { coordBox.textContent = t; coordBox.scrollTop = 9999; }
+    );
+
+    // Agents
+    for (const ag of AGENTS) {
+      const block = makeAgentBlock(ag);
+      out.appendChild(block);
+      const box = block.querySelector('.agent-box');
+      const statusEl = block.querySelector('.agent-status');
+      statusEl.textContent = '● работает';
+      statusEl.className = 'agent-status active';
+
+      const result = await streamClaude(ag.sys, ag.prompt(brief, allResults), t => {
+        box.textContent = t; box.scrollTop = 9999;
+      });
+      allResults[ag.id] = result;
+      statusEl.textContent = '✓ готово';
+      statusEl.className = 'agent-status done';
+      await new Promise(r => setTimeout(r, 100));
+    }
+
+    // Summary
+    const sumDiv = makeSummarySection();
+    out.appendChild(sumDiv);
+    const sumBox = sumDiv.querySelector('.summary-box');
+
+    await streamClaude(
+      'Ты — координатор. Пишешь итоговый пакет для клиента. Структурно, с эмодзи, по-русски.',
+      `Ниша: ${brief.niche}, формат: ${brief.format}, продукт: ${brief.product}.\nНапиши итоговый документ:\n— Что входит в пакет\n— Как передать исполнителю (верстальщику или настройщику бота)\n— Что делать после запуска\n— Прогноз конверсии теста`,
+      t => { sumBox.textContent = t; sumBox.scrollTop = 9999; }
+    );
+
+    // Export panel
+    out.appendChild(makeExportPanel(brief));
+
+    setStatus('done', 'готово');
+  } catch(e) {
+    const errDiv = document.createElement('div');
+    errDiv.style.cssText = 'margin-top:16px;padding:12px 16px;background:#150608;border:1px solid #f0707040;border-radius:10px;color:#f07070;font-size:13px';
+    errDiv.textContent = '⚠️ ' + e.message;
+    out.appendChild(errDiv);
+    setStatus('', 'ошибка');
+  }
+
+  isRunning = false;
+  btn.className = 'run-btn ready';
+  btn.textContent = '⚡ Создать ещё один тест';
+}
+
+// ─── DOM BUILDERS ─────────────────────────────────────────────────────────────
+function makeSection(title, cls) {
+  const d = document.createElement('div');
+  d.className = 'agent-block';
+  d.innerHTML = `<div class="agent-header"><span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)">${title}</span></div><div class="${cls==='coord'?'coord-box':'summary-box'}"></div>`;
+  return d;
+}
+
+function makeAgentBlock(ag) {
+  const d = document.createElement('div');
+  d.className = 'agent-block';
+  d.innerHTML = `
+    <div class="agent-header">
+      <span style="font-size:15px">${ag.icon}</span>
+      <span class="agent-name" style="color:${ag.color}">${ag.name}</span>
+      <span class="agent-status">○ ожидает</span>
+      <button class="copy-btn" onclick="copyBox(this)">копировать</button>
+    </div>
+    <div class="agent-box"></div>`;
+  return d;
+}
+
+function makeSummarySection() {
+  const d = document.createElement('div');
+  d.className = 'agent-block';
+  d.innerHTML = `
+    <div class="agent-header">
+      <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--green)">📦 Итоговый пакет для исполнителя</span>
+      <button class="copy-btn" onclick="copyBox(this)">копировать</button>
+    </div>
+    <div class="summary-box"></div>`;
+  return d;
+}
+
+function makeExportPanel(brief) {
+  const d = document.createElement('div');
+  d.className = 'export-panel';
+  d.innerHTML = `
+    <div class="export-title">🎉 Проект готов! Экспорт</div>
+    <div class="export-row">
+      <button class="export-btn" onclick="copyAll()">📋 Скопировать всё</button>
+      <button class="export-btn" onclick="downloadTxt(brief)">⬇ Скачать .txt</button>
+      <button class="export-btn" onclick="showTab('deploy')">🚀 Задеплоить студию</button>
+    </div>
+    <div style="margin-top:12px;padding:10px 14px;background:var(--bg);border-radius:8px;color:var(--muted);font-size:12px;line-height:1.5">
+      💡 Передай файл фрилансеру с пометкой "формат: ${brief.format}" — этого достаточно для сборки.
+    </div>`;
+  d.querySelector('[onclick*="downloadTxt"]').onclick = () => downloadTxt(brief);
+  return d;
+}
+
+// ─── UTILS ───────────────────────────────────────────────────────────────────
+function setStatus(cls, label) {
+  const dot = document.getElementById('statusDot');
+  const lbl = document.getElementById('statusLabel');
+  dot.className = 'status-dot' + (cls ? ' '+cls : '');
+  lbl.textContent = label;
+}
+
+function copyBox(btn) {
+  const box = btn.closest('.agent-block').querySelector('.agent-box,.summary-box,.coord-box');
+  navigator.clipboard.writeText(box.textContent);
+  btn.textContent = '✓ скопировано';
+  btn.classList.add('copied');
+  setTimeout(() => { btn.textContent = 'копировать'; btn.classList.remove('copied'); }, 2000);
+}
+
+function copyAll() {
+  const all = [...document.querySelectorAll('.agent-box,.summary-box,.coord-box')].map(b=>b.textContent).join('\n\n---\n\n');
+  navigator.clipboard.writeText(all);
+  alert('Всё скопировано!');
+}
+
+function downloadTxt(brief) {
+  const blocks = [...document.querySelectorAll('.agent-block')];
+  let content = `DIAGBOT STUDIO — Готовый пакет\n${'='.repeat(50)}\nНиша: ${brief?.niche||''} | Формат: ${brief?.format||''} | Продукт: ${brief?.product||''}\n\n`;
+  blocks.forEach(b => {
+    const title = b.querySelector('.agent-name,.agent-header span')?.textContent || '';
+    const text = b.querySelector('.agent-box,.summary-box,.coord-box')?.textContent || '';
+    if (text) content += `${title.toUpperCase()}\n${'-'.repeat(40)}\n${text}\n\n`;
+  });
+  const blob = new Blob([content], {type:'text/plain;charset=utf-8'});
+  const a = Object.assign(document.createElement('a'), {href:URL.createObjectURL(blob), download:'diagbot-project.txt'});
+  a.click();
+}
+
+function downloadSelf() {
+  const html = document.documentElement.outerHTML;
+  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+  const a = Object.assign(document.createElement('a'), {href:URL.createObjectURL(blob), download:'diagbot-studio.html'});
+  a.click();
+}
+
+function copyCode(id) {
+  const code = document.getElementById(id);
+  const text = code.textContent.replace('копировать','').trim();
+  navigator.clipboard.writeText(text);
+  const btn = code.querySelector('.code-copy');
+  btn.textContent = '✓';
+  setTimeout(()=>btn.textContent='копировать', 2000);
+}
+</script>
+</body>
+</html>
